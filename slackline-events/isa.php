@@ -29,7 +29,8 @@ function isa_parse($json){
         $desc=isa_text($r['description']??'');
         $id='isa:'.$r['id'];
         $out[$id]=['isa'=>true,'id'=>$id,'title'=>$title,'kind'=>isa_kind($title,$desc),
-          'city'=>isa_text($r['location']??'')?:'Lokalizacja niepodana',
+          'city'=>'','venue'=>isa_text($r['location']??''),
+          'startsAt'=>$timed?$start->format(DATE_ATOM):'','endsAt'=>$timed?$end->format(DATE_ATOM):'',
           'start'=>$start->format('Y-m-d'),'finish'=>$last->format('Y-m-d'),
           'description'=>($timed?$start->format('H:i').'–'.$end->format('H:i').' (UTC'.$start->format('P').")\n":'').$desc,
           'link'=>esc_url_raw($r['htmllink']??'',['https'])];

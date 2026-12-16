@@ -46,7 +46,7 @@
 .slpl dialog p{white-space:pre-line;margin:10px 0}
 .slpl dialog form,.slpl dialog label{display:grid;gap:6px;min-width:0;font:600 14px/1.4 'Sora',sans-serif;margin:0}
 .slpl dialog form{gap:14px;grid-template-columns:100%}
-.slpl .sl-dates{display:grid;grid-template-columns:1fr 1fr;margin:0}
+.slpl .sl-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
 .slpl form input,.slpl form textarea{width:100%;min-width:0;border:1px solid #b5c9c6;border-radius:8px;background:white;color:inherit;padding:9px;font:400 16px/1.4 'Sora',sans-serif}
 .slpl section>button{display:block;margin-top:24px}
 .slpl [role=alert]{color:#a12716}
@@ -58,7 +58,7 @@
 .slpl .fc .fc-daygrid-event{padding:0 2px;font-size:10px;line-height:18px}
 .slpl .fc th{font-size:11px}
 }
-@media(max-width:480px){.slpl .sl-dates{grid-template-columns:100%}.slpl dialog{padding:20px}}
+@media(max-width:480px){.slpl .sl-dates{grid-template-columns:minmax(0,1fr);gap:14px}.slpl dialog{padding:20px}}
 .slpl [hidden]{display:none!important}
 .slpl .fc :is(td,th):is(.fc-day-sat,.fc-day-sun){background-color:rgba(195,201,206,.2)}
 .slpl .fc th:is(.fc-day-sat,.fc-day-sun){background-image:linear-gradient(#bac2c833,#bac2c833)}
@@ -105,4 +105,19 @@
 .slpl .sl-key{gap:7px;font-size:11px}
 .slpl .sl-nav button{padding-inline:7px}
 }
-.slpl-notice{position:fixed;z-index:2147483646;top:calc(16px + env(safe-area-inset-top) + var(--wp-admin--admin-bar--height,0px));left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;box-sizing:border-box;padding:12px 18px;font:600 14px/1.45 'Sora',sans-serif;text-align:center;background:#126642;color:#fff;border-radius:12px;box-shadow:0 6px 24px #0e493425;pointer-events:none}
+.slpl-notice{position:fixed;z-index:2147483647!important;inset:auto;margin:0;border:0;top:calc(16px + env(safe-area-inset-top) + var(--wp-admin--admin-bar--height,0px));left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;box-sizing:border-box;padding:12px 18px;font:600 14px/1.45 'Sora',sans-serif;text-align:center;background:#126642;color:#fff;border-radius:12px;box-shadow:0 6px 24px #0e493425;pointer-events:none}
+.slpl .sl-place{font-weight:600;font-size:15px}
+.slpl .sl-export{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:18px 0 22px}
+.slpl .sl-export strong{grid-column:1/-1;font-size:14px}
+.slpl dialog .sl-export a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:8px 4px;background:#fff;border:1px solid #c6d3e6;color:#101c32;border-radius:10px;font-size:13px;font-weight:600;text-decoration:none}
+.slpl .sl-export svg{width:19px;height:19px;flex-shrink:0}
+.slpl dialog .sl-export a:is(:hover,:focus-visible){background:var(--soft);border-color:var(--sea)}
+.slpl form label small{font-weight:400;color:#45576a;line-height:1.45}
+@media(max-width:415px){.slpl .sl-export{grid-template-columns:1fr}}
+
+.slpl dialog .sl-dates,.slpl dialog .sl-dates label,.slpl dialog .sl-dates input{min-width:0;width:100%;max-width:100%;margin:0;box-sizing:border-box}
+.slpl dialog .sl-dates label{grid-template-columns:minmax(0,1fr)}
+@supports (-webkit-touch-callout:none){
+ .slpl dialog .sl-dates input{-webkit-appearance:none;appearance:none;min-height:44px;text-align:left}
+ .slpl dialog .sl-dates input::-webkit-date-and-time-value{text-align:left;margin:0}
+}

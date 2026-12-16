@@ -1,4 +1,4 @@
-# Slackline Events 1.4.2 — dokumentacja
+# Slackline Events 1.5.6 — dokumentacja
 
 Wersja schematu danych 1 · wydanie z 16 grudnia 2026 r. · interfejs polski
 
@@ -76,7 +76,7 @@ sequenceDiagram
     W-->>D: Zaktualizowana treść bez przycisków
 ```
 
-Wiadomość zawiera tytuł, kategorię, miejscowość, daty, opis i link oraz godziny i rytm serii. Wzmianki są wyłączone. Bot używa Discord REST API v10 bez stałego procesu i może być widoczny jako offline. Kliknięcie przycisku przekazuje identyfikator `slpl_yes_<ID>` lub `slpl_no_<ID>`. Wtyczka sprawdza podpis Ed25519 surowego żądania, odchylenie czasu do 300 sekund, kanał, użytkownika, typ wpisu i status. Blokada wpisu ogranicza równoczesne decyzje. Po decyzji wiadomość zmienia treść i traci przyciski.
+Wiadomość zawiera tytuł, kategorię, dokładne miejsce, daty, opis i link oraz godziny i rytm serii. Wzmianki są wyłączone. Bot używa Discord REST API v10 bez stałego procesu i może być widoczny jako offline. Kliknięcie przycisku przekazuje identyfikator `slpl_yes_<ID>` lub `slpl_no_<ID>`. Wtyczka sprawdza podpis Ed25519 surowego żądania, odchylenie czasu do 300 sekund, kanał, użytkownika, typ wpisu i status. Blokada wpisu ogranicza równoczesne decyzje. Po decyzji wiadomość zmienia treść i traci przyciski.
 
 **Potwierdzenie w formularzu oznacza zapis w WordPressie.** Przy braku potwierdzenia z Discorda administrator widzi ostrzeżenie w panelu. Wybierz **Wydarzenia Slackline → Oczekujące**, sprawdź wpis i opublikuj go albo przenieś do kosza. Ponowna wysyłka nie jest automatyczna. Po ręcznej edycji rozpatrz wpis w WordPressie, bo przyciski na Discordzie odnoszą się do ID, a wiadomość pokazuje pierwotną treść.
 
@@ -87,11 +87,11 @@ Dokumentacja Discorda obejmuje [tworzenie aplikacji](https://docs.discord.com/de
 ## Kalendarz
 
 - **Kalendarz / Lista** pokazują ten sam miesiąc. Strzałki zmieniają miesiąc, a Dzisiaj wraca do bieżącego. Tydzień zaczyna się w poniedziałek. Weekend ma szare tło. Lista uwzględnia wydarzenia trwające na przełomie miesięcy.
-- **Kliknięcie wydarzenia** otwiera szczegóły. Kliknięcie dnia pokazuje przypisane terminy i pozwala rozpocząć zgłoszenie z wybraną datą. Okno zamyka się krzyżykiem, klawiszem Esc lub kliknięciem tła.
+- **Kliknięcie wydarzenia** otwiera szczegóły. Kliknięcie dnia pokazuje przypisane terminy. Przycisk „Dodaj wydarzenie” znajduje się wyłącznie w nagłówku głównego widoku. Okno zamyka się krzyżykiem, klawiszem Esc lub kliknięciem tła.
 - **Miasta** obsługują wyszukiwanie i wielokrotny wybór. Wystarczy zgodność z jednym zaznaczonym miastem. Ranking obejmuje wszystkie lokalne terminy, również spoza widocznego miesiąca. Wielkość liter i nadmiarowe odstępy są pomijane. Remisy rozstrzyga polski porządek alfabetyczny.
 - **Kalendarz ISA** jest początkowo wyłączony. Po zaznaczeniu dodaje wydarzenia ISA niezależnie od filtra polskich miast. Wybranie miasta nie ogranicza ISA.
 - **Kategorie** mają wspólne kolory w obu widokach. Meeting to zielony, Zawody czerwony, Festiwal fioletowy, Warsztaty żółty. Stare wpisy bez rozpoznanej kategorii otrzymują w widoku Meeting.
-- **Dodaj wydarzenie** otwiera publiczny formularz. Nazwa, kategoria, miejscowość i obie daty są obowiązkowe. Opis oraz link są opcjonalne. Domeny bez protokołu otrzymują HTTPS. Poprawność miejscowości i zgodność z zakresem Polski ocenia moderator.
+- **Dodaj wydarzenie** otwiera publiczny formularz. Nazwa, kategoria, miejscowość i obie daty są obowiązkowe. Dokładne miejsce wydarzenia, opis oraz link są opcjonalne. Domeny bez protokołu otrzymują HTTPS. Poprawność miejscowości i zgodność z zakresem Polski ocenia moderator.
 - **Jednorazowe wydarzenie** może obejmować kilka dni. Godzinę można podać w opisie. Daty graniczne są wliczane. Zdarzenie nie może kończyć się w przeszłości.
 - **Seria** ma zakres do 366 dni włącznie i godziny tego samego dnia według czasu polskiego. Powtarza się codziennie, co tydzień od daty startu lub w ten sam dzień miesiąca. Miesiące bez wybranego dnia są pomijane. Koniec musi być późniejszy od początku. Przykładowo środowa seria 2–30 czerwca 2027 daje pięć spotkań.
 - Po udanym zapisie formularz zamyka się i na cztery sekundy pojawia się zielony komunikat. Po moderacji odśwież stronę, żeby pobrać nowe dane. Widok nie odbiera powiadomień w czasie rzeczywistym.
@@ -147,12 +147,13 @@ WordPress rejestruje typ wpisu `slpl_event` z panelem administracyjnym i wyłąc
 | ID | wp_posts.ID, publiczny identyfikator local:ID |
 | title i description | post_title do 90 znaków, post_content do 600 znaków w formularzu |
 | post_status | pending po zgłoszeniu, publish po zatwierdzeniu, trash po odrzuceniu przy włączonym koszu |
-| city | wp_postmeta, do 60 znaków |
+| city | wp_postmeta, do 60 znaków, tylko filtr miejscowości |
+| venue | wp_postmeta, do 200 znaków, dokładne miejsce z miejscowością |
 | kind | Meeting, Zawody, Festiwal albo Warsztaty |
 | start i finish | YYYY-MM-DD, włącznie z ostatnim dniem |
 | link | Opcjonalny URL, do 250 znaków na wejściu, HTTPS |
 | repeat | Puste dla jednorazowego wydarzenia albo day, week, month |
-| begin i until | HH:MM dla serii, puste dla pozostałych |
+| begin i until | HH:MM w czasie polskim, oba wymagane dla serii, oba puste dla całodniowych |
 | _slpl_failed | Wartość 1 przy braku potwierdzenia wysyłki do Discorda |
 
 Jeden wpis przechowuje całą serię. Funkcja expand w app.js wylicza terminy na urządzeniu odwiedzającego. Zmiana wpisu wpływa na całą serię. Dla FullCalendar kod dodaje jeden dzień do ostatniej wliczanej daty. Flaga isa=false powstaje przy serializacji lokalnego wpisu i nie pochodzi od zgłaszającego.
@@ -162,7 +163,7 @@ Jeden wpis przechowuje całą serię. Funkcja expand w app.js wylicza terminy na
 | Klucz | Przeznaczenie |
 |---|---|
 | slpl_schema_version | Wersja struktury danych, obecnie 1 |
-| slpl_isa_rows | Tablica importów indeksowana kluczem isa:ID. Każdy element ma isa=true, id, title, kind, city, start, finish, description i link |
+| slpl_isa_rows | Tablica importów indeksowana kluczem isa:ID. Każdy element ma isa=true, id, title, kind, city, venue, start, finish, description i link |
 | slpl_config | Tablica token, key, channel. Token jest przechowywany w bazie bez dodatkowego szyfrowania aplikacyjnego |
 | slpl_lock_ID, slpl_isa_write | Krótkotrwałe blokady decyzji i zapisu ISA, zwalniane w finally |
 | slpl_job_ID | Transient z zakresem, ID aplikacji i tokenem interakcji. Czas życia 840 sekund |
@@ -186,6 +187,7 @@ Przykładowe ciało zgłoszenia serii
 {
   "title": "Parkowanie",
   "city": "Warszawa",
+  "venue": "Park Skaryszewski, Warszawa",
   "kind": "Meeting",
   "start": "2027-06-02",
   "finish": "2027-06-30",
@@ -198,7 +200,7 @@ Przykładowe ciało zgłoszenia serii
 }
 ```
 
-Dla wydarzenia jednorazowego pomiń repeat, begin i until. Pole website służy wykrywaniu automatycznych zgłoszeń i musi być puste lub pominięte. Serwer odrzuca błędne wartości kodem 400, niewłaściwy podpis Discorda kodem 401, przekroczenie limitu kodem 429 i nieudany zapis kodem 500. Komunikat błędu WordPressa znajduje się w polu message. Odmowa decyzji moderatora jest prywatną odpowiedzią Discorda.
+Dla wydarzenia jednorazowego pomiń repeat. Podaj begin i until dla dat start i finish lub pomiń oba dla wydarzenia całodniowego. Pole website służy wykrywaniu automatycznych zgłoszeń i musi być puste lub pominięte. Serwer odrzuca błędne wartości kodem 400, niewłaściwy podpis Discorda kodem 401, przekroczenie limitu kodem 429 i nieudany zapis kodem 500. Komunikat błędu WordPressa znajduje się w polu message. Odmowa decyzji moderatora jest prywatną odpowiedzią Discorda.
 
 Publiczny odczyt można sprawdzić w przeglądarce pod adresem witryny z końcówką `/wp-json/slpl/v1/events`. Interfejs pobiera cały zbiór, a filtrowanie odbywa się w przeglądarce. Wyłączenie checkboxa ISA ukrywa wydarzenia tylko w interfejsie.
 
@@ -213,7 +215,7 @@ Publiczny odczyt można sprawdzić w przeglądarce pod adresem witryny z końcó
 5. Wyczyść cache, powtórz testy, porównaj dane oraz sprawdź konfigurację. Przy zmianie definicji komendy zarejestruj ją ponownie.
 6. Przy awarii wróć do poprzedniego ZIP-a, o ile obsługuje bieżący schemat. Jeśli migracja jest niezgodna wstecz, przed odtworzeniem kopii zabezpiecz nowe zgłoszenia i uzgodnij ich przeniesienie.
 
-Kod 1.4.2 nie kasuje danych ani konfiguracji przy dezaktywacji i usunięciu plików. Po wyłączeniu znika obsługa shortcode, API, bota i menu. Inna wtyczka może korzystać z tych danych, jeżeli obsłuży opisane klucze i typ wpisu. Przy trwałym wycofaniu integracji unieważnij token w Discordzie, usuń konfigurację slpl_config i wyrejestruj komendę. Kosz podlega ustawieniom usuwania WordPressa.
+Kod 1.5.6 nie kasuje danych ani konfiguracji przy dezaktywacji i usunięciu plików. Po wyłączeniu znika obsługa shortcode, API, bota i menu. Inna wtyczka może korzystać z tych danych, jeżeli obsłuży opisane klucze i typ wpisu. Przy trwałym wycofaniu integracji unieważnij token w Discordzie, usuń konfigurację slpl_config i wyrejestruj komendę. Kosz podlega ustawieniom usuwania WordPressa.
 
 ### Bezpieczeństwo i prywatność
 
@@ -272,7 +274,7 @@ python3 tools/package.py
 python3 tools/preview.py
 ```
 
-Pierwszy skrypt zapisuje dist/slackline-events-1.4.2.zip według wersji w nagłówku PHP. Po dodaniu nowego pliku produkcyjnego dopisz go do listy files. Drugi zapisuje preview/index.html. Po zmianie danych ISA odśwież preview/isa.json z publicznego GET events, zachowując tylko rekordy z isa=true. Generator podglądu podmienia deklaracje demo i today w app.js, więc po ich zmianie sprawdź podgląd.
+Pierwszy skrypt zapisuje dist/slackline-events-1.5.6.zip według wersji w nagłówku PHP. Po dodaniu nowego pliku produkcyjnego dopisz go do listy files. Drugi zapisuje preview/index.html. Po zmianie danych ISA odśwież preview/isa.json z publicznego GET events, zachowując tylko rekordy z isa=true. Generator podglądu podmienia deklaracje demo i today w app.js, więc po ich zmianie sprawdź podgląd.
 
 Repozytorium zawiera .gitignore. Wygenerowane pliki wynikowe są pomijane. Do wydania GitHub Release dołącz ZIP z dist. Poniższy przykład zakłada puste repozytorium zdalne i brak skonfigurowanego origin. Zastąp TWOJ_LOGIN nazwą użytkownika lub organizacji. Jeśli pracujesz z kopią bez katalogu .git, najpierw wykonaj git init -b main.
 
@@ -280,7 +282,7 @@ Repozytorium zawiera .gitignore. Wygenerowane pliki wynikowe są pomijane. Do wy
 git status --short
 git add README.md documentation.md LICENSE .gitignore slackline-events tools preview/isa.json
 git diff --cached --stat
-git commit -m "Slackline Events 1.4.2"
+git commit -m "Slackline Events 1.5.6"
 git remote add origin https://github.com/TWOJ_LOGIN/slackline-calendar.git
 git push -u origin main
 ```
@@ -305,3 +307,21 @@ Wcześniejsza lista mods jest ignorowana i znika przy zapisie ustawień.
 ### Diagnostyka Discorda
 
 W Ustawienia → Slackline sprawdź czas poprawnego PING i ostatniej odmowy. Oba komunikaty wygasają po godzinie. Podpisy i treść żądań nie są przechowywane w diagnostyce.
+
+
+## Dodawanie terminu do prywatnego kalendarza
+
+W szczegółach w obu widokach Google otwiera formularz zapisu, a Apple otwiera adres WordPressa z parametrami slpl_ics (ID) i slpl_day (data terminu). Serwer zwraca jedno opublikowane wydarzenie jako text/calendar z Content-Disposition inline. Przeglądarka decyduje o podglądzie lub pobraniu. Podgląd HTML bez WordPressa korzysta z lokalnego pliku Blob. Użytkownik potwierdza zapis w swojej aplikacji. Kopia obejmuje tylko wybrany termin i nie synchronizuje późniejszych zmian. Wtyczka nie przechowuje tokenów użytkowników.
+
+Podaj pełny adres w polu „Dokładne miejsce wydarzenia”. Lista, szczegóły, wiadomość moderacyjna i lokalizacja w obu eksportach korzystają z venue. Starsze wpisy lokalne bez tego pola działają bez migracji i mają pustą lokalizację. Starsze importy ISA korzystają z oryginalnego miejsca zapisanego wcześniej w city.
+
+Lokalne wydarzenia używają czasu Europe/Warsaw. Importy ISA mogą zawierać startsAt i endsAt ze strefą czasową. Terminy bez godzin są całodniowe. Dla nich koniec w eksporcie jest wyłączny, więc przypada dzień po ostatnim dniu wydarzenia. Testy można uruchomić poleceniem `node tools/test-export.mjs`.
+
+
+## Próby połączenia z WordPressem
+
+Od wersji 1.5.5 panel diagnostyczny pokazuje po cztery ostatnie próby w trzech grupach. Każda grupa wygasa godzinę po ostatnim wpisie. Rejestracja zaczyna się przy ładowaniu wtyczki i zapisuje wynik przy zamykaniu WordPressa. Czas UTC, metoda, typ adresu, kategoria User-Agent, obecność nagłówków, ewentualny Ray ID, etap, status PHP i czas wykonania służą do porównania z logiem serwera. Nie zapisujemy treści, podpisu ani tokena. Brak wpisu nie wyklucza przerwania procesu przed zapisem. HTTP 200 w PHP nie gwarantuje dostarczenia odpowiedzi do Discorda.
+
+## WordPress → Discord
+
+Administrator może sprawdzić zapisany token i dostęp do kanału przez GET users/@me oraz GET channels/{id}. Test nie wysyła wiadomości. Wynik ostatniej rzeczywistej próby publikacji jest widoczny przez godzinę. Panel nie pokazuje treści odpowiedzi ani tokena.

@@ -14,6 +14,11 @@ events=[dict(title=t,city=c,start=f'2027-06-{a:02}',finish=f'2027-06-{b:02}',des
 (26,27,'Waterline Jam','Giżycko','Start o 10:00 przy plaży miejskiej.')]]
 for e,k in zip(events,['Meeting','Meeting','Zawody','Meeting','Warsztaty','Festiwal','Meeting','Zawody']): e['kind']=k
 events[0].update(repeat='week',begin='17:30',until='20:00',finish='2027-06-30')
+events[1].update(begin='10:00',until='16:00',description='Trzy dni w Sokolikach.')
+events[2].update(begin='18:00',until='20:30',description='Spotkanie w Parku Cytadela.')
+venues=['Pole Mokotowskie, wejście od ul. Batorego, Warszawa','Schronisko Szwajcarka, Janowice Wielkie','Park Cytadela, Poznań','Błonia, wejście od al. 3 Maja, Kraków','Park Reagana, Gdańsk','Park Szczytnicki, Wrocław','Park na Zdrowiu, Łódź','Plaża Miejska, Giżycko']
+for i,e in enumerate(events): e.update(venue=venues[i],id=f'demo-{i}')
+events[0]['description']='Zapraszamy początkujących!'
 events.extend(e for e in json.load(open('preview/isa.json',encoding='utf-8')) if e['isa'])
 import base64
 js=read('app.js').replace('const demo=null','const demo='+json.dumps(events)).replace("const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(new Date());","const today=()=>'2027-06-16';")

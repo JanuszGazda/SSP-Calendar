@@ -36,10 +36,96 @@ document.querySelectorAll('.slpl[data-url]').forEach(root=>{
    toast.className='slpl-notice';toast.setAttribute('role','status');
    document.body.append(toast);
    toast.textContent='✓ Wydarzenie wysłane do zatwierdzenia';
+   if(toast.showPopover){
+     toast.setAttribute('popover','manual');
+     toast.showPopover();
+   }
    setTimeout(()=>toast.remove(),4000);
  }
  $('.sl-x').onclick=()=>dlg.close();
  const format=d=>new Date(d+'T12:00:00').toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'});
+ // A single occurrence, never an RRULE. All-day end dates are exclusive.
+ const stamp=date=>date.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+ function warsaw(day,time){
+   const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+   const wall=Date.parse(day+'T'+time+':00Z');
+   for(const hours of [1,2]){
+     const instant=new Date(wall-hours*3600000);
+     if(fmt.format(instant)===time)return instant;
+   }
+   return new Date(wall-3600000);
+ }
+ function calendarData(e){
+   let a,b;
+   if(e.begin&&e.until){
+     a=warsaw(e.start,e.begin);b=warsaw(e.repeat?e.start:e.finish,e.until);
+   }else if(e.isa){
+     if(e.startsAt&&e.endsAt){a=new Date(e.startsAt);b=new Date(e.endsAt)}
+     else{
+       // Older imports stored the original UTC offset in the first description line.
+       const m=/^(\d\d:\d\d)–(\d\d:\d\d) \(UTC([+-]\d\d:\d\d)\)/.exec(e.description);
+       if(m){a=new Date(e.start+'T'+m[1]+m[3]);b=new Date(e.finish+'T'+m[2]+m[3]);if(b<=a)b.setUTCDate(b.getUTCDate()+1)}
+     }
+   }
+   const timed=b>a;
+   const start=timed?stamp(a):e.start.replaceAll('-','');
+   const end=timed?stamp(b):iso(new Date(Date.parse(e.finish+'T00:00:00Z')+86400000)).replaceAll('-','');
+   const details=[e.description,e.link].filter(Boolean).join('\n\n');
+   const location=e.venue||'';
+   const params=new URLSearchParams({action:'TEMPLATE',text:e.title,dates:start+'/'+end,details,location});
+   const google='https://calendar.google.com/calendar/r/eventedit?'+params;
+   const esc=s=>s.replace(/\\/g,'\\\\').replace(/\r\n?|\n/g,'\\n').replace(/[,;]/g,'\\$&');
+   const encoder=new TextEncoder();
+   function fold(line){
+     let bytes=0,out='';
+     for(const ch of line){
+       const n=encoder.encode(ch).length;
+       if(bytes+n>75){out+='\r\n ';bytes=1}
+       out+=ch;bytes+=n;
+     }
+     return out;
+   }
+   const type=timed?':':';VALUE=DATE:';
+   const uid=encodeURIComponent(e.id||e.title)+'-'+e.start+'@slackline.org.pl';
+   const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Slackline Polska//Events//PL',
+     'CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+uid,'DTSTAMP:'+stamp(new Date()),
+     'DTSTART'+type+start,'DTEND'+type+end,'SUMMARY:'+esc(e.title),
+     location&&'LOCATION:'+esc(location),details&&'DESCRIPTION:'+esc(details),
+     'END:VEVENT','END:VCALENDAR'].filter(Boolean).map(fold).join('\r\n')+'\r\n';
+   return {google,ics};
+ }
+ const icons={
+   google:'<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.29-2.66l-3.57-2.76c-.99.66-2.25 1.05-3.72 1.05-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.15a11 11 0 0 0 0 9.88Z"/><path fill="#ea4335" d="M12 5.37c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.58 10.58 0 0 0 12 1a11 11 0 0 0-9.85 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"/></svg>',
+   apple:'<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M17.1.6c.2 2.8-2.2 5.5-5 5.4-.3-2.7 2.2-5.1 5-5.4ZM21.3 8.3c-3.8 2.2-3.4 7.6.7 9.1-1 2.6-3 6.1-5.3 6.1-1.6 0-2.3-1-4.3-1s-2.9 1-4.3 1C5.4 23.5 2 17.4 2 12.8 2 8.9 4.7 6 8 6c1.7 0 3.1 1.1 4.3 1.1S15.1 6 17 6c1.8 0 3.3.8 4.3 2.3Z"/></svg>'
+ };
+ function exportLinks(e){
+   const data=calendarData(e);
+   const area=document.createElement('div');
+   area.className='sl-export';
+   const label=document.createElement('strong');
+   label.textContent=e.repeat?'Dodaj ten termin do kalendarza':'Dodaj do kalendarza';
+   area.append(label);
+   const google=document.createElement('a'),apple=document.createElement('a');
+   google.innerHTML=icons.google+'Google Calendar';
+   google.href=data.google;google.target='_blank';google.rel='noopener noreferrer';
+   apple.innerHTML=icons.apple+'Apple Calendar';
+   if(root.dataset.ics){
+     const link=new URL(root.dataset.ics);
+     link.searchParams.set('slpl_ics',e.id);
+     link.searchParams.set('slpl_day',e.start);
+     apple.href=link.href;
+   }else{
+     apple.href=URL.createObjectURL(new Blob([data.ics],{type:'text/calendar;charset=utf-8'}));
+     dlg.addEventListener('close',()=>URL.revokeObjectURL(apple.href),{once:true});
+   }
+   apple.title='Otwórz wydarzenie w kalendarzu Apple';
+   area.append(google,apple);box.append(area);
+ }
+ function when(start,e){
+   const timed=e.begin&&e.until;
+   if(start===e.finish)return format(start)+(timed?' · '+e.begin+'–'+e.until:'');
+   return format(start)+(timed?', '+e.begin:'')+' – '+format(e.finish)+(timed?', '+e.until:'');
+ }
  function show(day,only){
    box.replaceChildren();
    const add=(tag,txt)=>{const n=document.createElement(tag); n.textContent=txt;box.append(n);return n};
@@ -47,30 +133,34 @@ document.querySelectorAll('.slpl[data-url]').forEach(root=>{
    (only?[only]:cal.getEvents()).filter(e=>e.startStr<=day && day<=e.extendedProps.finish).forEach(e=>{
      const x=e.extendedProps;
      add('h4',e.title).style.borderLeft='6px solid '+colors[x.kind];
-     add('div',(x.isa?'ISA · ':'')+x.kind+(x.repeat?' · '+rules[x.repeat]+' · '+x.begin+'–'+x.until:''));
-     add('b',x.city+' · '+format(e.startStr)+(e.startStr===x.finish?'':' – '+format(x.finish)));
+     add('div',(x.isa?'ISA · ':'')+x.kind+(x.repeat?' · '+rules[x.repeat]:''));
+     add('b',when(e.startStr,x));
+     if(x.venue)add('p','Miejsce: '+x.venue).className='sl-place';
      if(x.description)add('p',x.description);
      if(/^https:\/\//.test(x.link)){
        const a=add('a','Strona wydarzenia ↗');a.href=x.link;a.target='_blank';a.rel='noopener noreferrer nofollow ugc';
      }
+     exportLinks({...x,title:e.title,start:e.startStr,id:e.id||x.id});
    });
-   add('button','Dodaj wydarzenie').onclick=()=>form(day);
+   if(!box.querySelector('h4'))add('p','Brak wydarzeń w tym dniu.');
    dlg.showModal();dlg.scrollTop=0;
  }
  function form(day){
    box.innerHTML=`<h3>Dodaj wydarzenie</h3><form>
    <label>Nazwa wydarzenia<input name="title" required maxlength="90"></label>
    <label>Kategoria<select name="kind" required>${Object.keys(colors).map(k=>'<option>'+k+'</option>').join('')}</select></label>
-   <label>Miejscowość<input name="city" required maxlength="60"></label>
-   <div class="sl-dates"><label>Od<input type="date" name="start" required></label><label>Do (włącznie)<input type="date" name="finish" required></label></div>
+   <label>Miejscowość<input name="city" required maxlength="60"><small>Do filtrowania wydarzeń</small></label>
+   <label>Dokładne miejsce wydarzenia<input name="venue" maxlength="200" placeholder="np. Park Skaryszewski, wejście od ronda Waszyngtona, Warszawa"><small>Opcjonalnie. Podaj pełny adres z miejscowością. Trafi do kalendarza Google lub Apple.</small></label>
+   <div class="sl-dates"><label>Od<input type="date" name="start" required></label><label>Godzina rozpoczęcia<input type="time" name="begin"></label></div>
+   <div class="sl-dates"><label>Do (włącznie)<input type="date" name="finish" required></label><label>Godzina zakończenia<input type="time" name="until"></label></div>
+   <small class="sl-time-help">Czas polski. Dla wydarzenia całodniowego zostaw obie godziny puste.</small>
    <label class="sl-check"><input type="checkbox" name="series"> Wydarzenie cykliczne</label>
    <fieldset hidden disabled><label>Powtarzaj<select name="repeat"><option value="day">Codziennie</option><option value="week" selected>Co tydzień</option><option value="month">Co miesiąc</option></select></label>
-   <div class="sl-dates"><label>Godzina od<input type="time" required name="begin"></label><label>Godzina do<input type="time" required name="until"></label></div>
    <small>Daty powyżej wyznaczają zakres serii (do 366 dni). Czas polski. Miesiące bez wybranego dnia są pomijane.</small></fieldset>
-   <label>Opis (opcjonalny)<textarea name="description" rows="3" maxlength="600" placeholder="Godzina, miejsce zbiórki i inne szczegóły"></textarea></label>
+   <label>Opis (opcjonalny)<textarea name="description" rows="3" maxlength="600" placeholder="Dodatkowe informacje o wydarzeniu"></textarea></label>
    <label>Link (opcjonalny)<input type="text" inputmode="url" name="link" maxlength="250" placeholder="np. Facebook, Instagram"></label>
    <input type="hidden" name="website"><small>Po zatwierdzeniu wszystkie podane informacje będą publiczne.</small>
-   <div role="alert"></div><button>Wyślij do zatwierdzenia</button></form>`;
+   <div role="alert"></div><button type="button">Wyślij do zatwierdzenia</button></form>`;
    const f=$('form'),{start,finish}=f.elements;
    finish.value=start.value=day;
    start.onchange=()=>{finish.min=start.value;if(finish.value<start.value)finish.value=start.value};
@@ -79,9 +169,24 @@ document.querySelectorAll('.slpl[data-url]').forEach(root=>{
    fields.series.onchange=()=>{
      const rule=f.querySelector('fieldset');
      rule.hidden=rule.disabled=!fields.series.checked;
+     fields.begin.required=fields.until.required=fields.series.checked;
+     f.querySelector('.sl-time-help').hidden=fields.series.checked;
    };
-   f.onsubmit=async ev=>{
-     ev.preventDefault();const btn=f.querySelector('button:last-child:not([type])')||f.lastElementChild;
+   const btn=f.querySelector('button');
+   const controls=[...f.querySelectorAll('input:not([type=hidden]),select,textarea,button')];
+   for(const input of controls){
+     if(input.matches('input:not([type=checkbox])'))input.setAttribute('enterkeyhint','next');
+   }
+   f.onkeydown=ev=>{
+     if(ev.key!=='Enter'||ev.isComposing||!ev.target.matches('input'))return;
+     ev.preventDefault();
+     const next=controls.slice(controls.indexOf(ev.target)+1).find(el=>!el.matches(':disabled'));
+     next?.focus();
+   };
+   // Only explicit button activation may send the form, including on iOS.
+   f.onsubmit=ev=>ev.preventDefault();
+   btn.onclick=async ()=>{
+     if(btn.disabled||!f.reportValidity())return;
      const dataIn=Object.fromEntries(new FormData(f));
      if(dataIn.link.trim()){
        try{
@@ -90,12 +195,15 @@ document.querySelectorAll('.slpl[data-url]').forEach(root=>{
          dataIn.link=link.href;
        }catch{alert.textContent='Sprawdź adres strony.';return}
      }
+     if(!!dataIn.begin!==!!dataIn.until){alert.textContent='Podaj obie godziny lub zostaw obie puste.';return}
+     if(dataIn.begin&&(dataIn.repeat||dataIn.start===dataIn.finish)&&dataIn.until<=dataIn.begin){
+       alert.textContent='Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia.';return
+     }
      if(dataIn.repeat){
-       if(dataIn.until<=dataIn.begin){alert.textContent='Sprawdź godziny.';return}
        if(Date.parse(dataIn.finish)-Date.parse(dataIn.start)>365*86400000){alert.textContent='Seria może obejmować najwyżej 366 dni.';return}
      }
      if(demo){
-       demo.push(dataIn);dlg.close();chosen.clear();cal.gotoDate(dataIn.start);cal.refetchEvents();
+       dataIn.id='demo-'+demo.length;demo.push(dataIn);dlg.close();chosen.clear();cal.gotoDate(dataIn.start);cal.refetchEvents();
        success();return;
      }
      btn.disabled=true;
@@ -148,7 +256,7 @@ document.querySelectorAll('.slpl[data-url]').forEach(root=>{
    for(const e of rows){
      const card=document.createElement('button'),title=document.createElement('b'),sub=document.createElement('small');
      card.style.backgroundColor=colors[e.kind];title.textContent=(e.isa?'ISA · ':'')+e.title;
-     sub.textContent=e.city+' · '+format(e.start)+(e.finish!==e.start?' – '+format(e.finish):'')+(e.repeat?' · '+e.begin+'–'+e.until:'')+' · '+e.kind;
+     sub.textContent=(e.venue?e.venue+' · ':'')+when(e.start,e)+' · '+e.kind;
      card.append(title,sub);card.onclick=()=>show(e.start,{startStr:e.start,title:e.title,extendedProps:e});list.append(card);
    }
    if(!rows.length)list.textContent='Brak wydarzeń w tym miesiącu.';
@@ -166,7 +274,7 @@ document.querySelectorAll('.slpl[data-url]').forEach(root=>{
    events:async()=>{
      let rows=await Promise.resolve(demo);
      if(!rows){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();rows=await r.json()}
-     all=rows.filter(e=>e.start&&e.finish).flatMap(expand).map(e=>({...e,kind:colors[e.kind]?e.kind:'Meeting'}));
+     all=rows.filter(e=>e.start&&e.finish).flatMap(expand).map(e=>({...e,venue:e.venue||(e.isa&&e.city!=='Lokalizacja niepodana'?e.city:''),kind:colors[e.kind]?e.kind:'Meeting'}));
      cities();drawList(cal.view);
      return visible().map(e=>{
        const end=new Date(e.finish+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+1);
@@ -177,7 +285,7 @@ document.querySelectorAll('.slpl[data-url]').forEach(root=>{
    dateClick:i=>show(i.dateStr),
    eventContent:i=>({domNodes:[document.createTextNode((i.event.extendedProps.isa?'ISA · ':'')+i.event.title)]}),
    eventDidMount:i=>{
-     const el=i.el;el.tabIndex=0;el.setAttribute('role','button');el.title=i.event.title+' · '+i.event.extendedProps.city;
+     const el=i.el;el.tabIndex=0;el.setAttribute('role','button');el.title=[i.event.title,i.event.extendedProps.venue].filter(Boolean).join(' · ');
      el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i.event.startStr,i.event)}};
    },
    eventClick:i=>{const cell=document.elementsFromPoint(i.jsEvent.clientX,i.jsEvent.clientY).find(n=>n.dataset.date);show(cell?.dataset.date||i.event.startStr,i.event)}
