@@ -1,0 +1,1 @@
+{"steps":[{"step":"activatePlugin","pluginPath":"slackline-events/slackline-events.php"},{"step":"runPHP","code":"<?php require '/wordpress/wp-load.php'; wp_insert_post(['post_type'=>'page','post_title'=>'Kalendarz','post_content'=>'[slackline_calendar]','post_status'=>'publish']);"}]}

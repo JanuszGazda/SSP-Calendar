@@ -1,0 +1,13 @@
+.DS_Store
+.env*
+*.log
+*.sql*
+*.pem
+*.key
+wp-config.php
+node_modules/
+__pycache__/
+.idea/
+.vscode/
+dist/
+preview/index.html
