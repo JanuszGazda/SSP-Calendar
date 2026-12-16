@@ -40,9 +40,9 @@ function isa_rows(){
     $rows=get_option('slpl_isa_rows',false);
     return $rows===false?isa_parse(file_get_contents(__DIR__.'/isa-2027.json')):$rows;
 }
-function isa_sync($year,$month){
+function isa_sync($year,$month,$years=1){
     $from=sprintf('%04d-%02d-01',$year,$month?:1);
-    $to=(new \DateTimeImmutable($from))->modify($month?'+1 month':'+1 year')->format('Y-m-d');
+    $to=(new \DateTimeImmutable($from))->modify($month?'+1 month':'+'.$years.' years')->format('Y-m-d');
     $url='https://data.slacklineinternational.org/plugins/calendar/api/?action=events&pageid=3856&gsid=1&refresh=&nc=&start='.$from.'&end='.$to;
     $res=wp_remote_get($url,['timeout'=>45,'headers'=>['Accept'=>'application/json','Cache-Control'=>'no-cache']]);
     if(wp_remote_retrieve_response_code($res)!==200)throw new \Exception('Brak odpowiedzi ISA.');
@@ -76,8 +76,8 @@ function isa_register($cfg){
 }
 function isa_command($d,$cfg,$deny){
     $sub=$d['data']['options'][0]??[];
-    if(($d['data']['name']??'')!=='refresh'||($sub['name']??'')!=='events'||
-       ($d['channel_id']??'')!==$cfg['channel']||!in_array($d['member']['user']['id']??'',explode(',',$cfg['mods']),true))return $deny;
+    if(empty($d['guild_id']) || !empty($d['member']['user']['bot']) || empty($d['member']['user']['id']) || ($d['data']['name']??'')!=='refresh'||($sub['name']??'')!=='events'||
+       ($d['channel_id']??'')!==$cfg['channel'])return $deny;
     $opts=array_column($sub['options']??[],'value','name');
     $y=(int)($opts['rok']??0);$m=(int)($opts['miesiac']??0);
     if($y<2000||$y>2099||$m<0||$m>12)return $deny;
@@ -100,4 +100,26 @@ add_action('slpl_isa_refresh',function($key){
     catch(\Throwable $e){$msg="Aktualizacja ISA za $period nie powiodła się. Sprawdź dostęp do API i ponów próbę.";}
     wp_remote_request('https://discord.com/api/v10/webhooks/'.$app.'/'.rawurlencode($token).'/messages/@original',[
         'method'=>'PATCH','redirection'=>0,'headers'=>['Content-Type'=>'application/json'],'body'=>wp_json_encode(['content'=>$msg])]);
+});
+
+function next_monthly_isa($now){
+    return $now->setTimezone(new \DateTimeZone('Europe/Warsaw'))
+        ->modify('first day of next month')->setTime(3,0)->getTimestamp();
+}
+function schedule_monthly_isa(){
+    if(!wp_next_scheduled('slpl_monthly_isa')){
+        wp_schedule_single_event(next_monthly_isa(new \DateTimeImmutable()),'slpl_monthly_isa');
+    }
+}
+add_action('init',__NAMESPACE__.'\\schedule_monthly_isa');
+add_action('slpl_monthly_isa',function(){
+    schedule_monthly_isa();
+    $year=(int)wp_date('Y',null,new \DateTimeZone('Europe/Warsaw'));
+    try{
+        $n=isa_sync($year,0,2);
+        $result="Pobrano $n wpisów ISA.";
+    }catch(\Throwable $e){
+        $result='Błąd importu ISA. Zachowano poprzednie dane. Ponów aktualizację z Discorda.';
+    }
+    update_option('slpl_monthly_result',wp_date('Y-m-d H:i',null,new \DateTimeZone('Europe/Warsaw')).' — '.$result,false);
 });

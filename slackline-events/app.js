@@ -20,7 +20,7 @@ document.querySelectorAll('.slpl[data-url]').forEach(root=>{
  <div class="sl-head"><strong aria-live="polite"></strong><button class="sl-add">＋ Dodaj wydarzenie</button></div>
  <div class="sl-nav"><button aria-label="Poprzedni miesiąc">‹</button><button>Dzisiaj</button><button aria-label="Następny miesiąc">›</button><label class="sl-isa"><input type="checkbox"> Kalendarz ISA</label><details><summary>Miasta ▾</summary><aside><input type="search" placeholder="Szukaj miasta" aria-label="Szukaj miasta"><div></div><button type="button">Wyczyść wybór</button></aside></details></div>
  <div class="sl-tools"><div class="sl-switch"><button aria-pressed="true">Kalendarz</button><button aria-pressed="false">Lista</button></div>
- <div class="sl-key">${Object.entries(colors).map(([k,c])=>'<span style="--dot:'+c+'">'+k+'</span>').join('')}</div></div><div class="sl-list" hidden></div>
+ <div class="sl-key">${['Warsztaty','Zawody','Festiwal','Meeting'].map(k=>'<span style="--dot:'+colors[k]+'">'+k+'</span>').join('')}</div></div><div class="sl-list" hidden></div>
  <div role="status"></div><div class="sl-grid"></div>
  <dialog aria-label="Wydarzenia"><button class="sl-x" aria-label="Zamknij">×</button><section></section></dialog>`;
  const dlg=$('dialog'), box=$('section'), status=$('[role=status]');

@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Slackline Polska – kalendarz
- * Version: 1.3.1
+ * Version: 1.4.2
  * Requires PHP: 7.4
  * Requires at least: 6.2
  * License: GPL-2.0-or-later
@@ -29,45 +29,78 @@ add_action('init', function(){
         'capabilities'=>['create_posts'=>'do_not_allow'],'map_meta_cap'=>true
     ]);
 });
+register_activation_hook(__FILE__,__NAMESPACE__.'\\schedule_monthly_isa');
+register_deactivation_hook(__FILE__,static function(){wp_clear_scheduled_hook('slpl_monthly_isa');});
 add_action('admin_menu',function(){
     add_options_page('Slackline','Slackline','manage_options','slpl',__NAMESPACE__.'\\settings');
 });
 function settings(){
     if(!current_user_can('manage_options')) return;
-    $fields=['token'=>'Token bota','key'=>'Public Key aplikacji','channel'=>'ID prywatnego kanału','mods'=>'ID moderatorów (oddziel przecinkami)'];
+    $fields=['token'=>'Token bota','key'=>'Public Key aplikacji','channel'=>'ID prywatnego kanału'];
     $cfg=get_option('slpl_config',[]);
     if(isset($_POST['slpl'])){
         check_admin_referer('slpl');
         $new=[];
-        foreach($fields as $k=>$label) $new[$k]=sanitize_text_field(wp_unslash($_POST['slpl'][$k]??''));
-        if(!$new['token']) $new['token']=$cfg['token']??'';
-        $new['mods']=preg_replace('/\s+/','',$new['mods']);
-        if(preg_match('/^[a-f0-9]{64}$/iD',$new['key']) && preg_match('/^\d{16,20}$/D',$new['channel']) && preg_match('/^\d{16,20}(,\d{16,20})*$/D',$new['mods']) && $new['token']){
+        foreach($fields as $k=>$label){
+            $raw=$_POST['slpl'][$k]??'';
+            $new[$k]=is_string($raw)?sanitize_text_field(wp_unslash($raw)):'';
+        }
+        if($new['token']==='') $new['token']=$cfg['token']??'';
+        $errors=[];
+        if(!$new['token']) $errors[]='Wpisz token bota z zakładki Bot.';
+        if(!preg_match('/^[a-f0-9]{64}$/iD',$new['key'])) $errors[]='Public Key musi mieć dokładnie 64 znaki (0–9, a–f). Otrzymano '.strlen($new['key']).'. Skopiuj go z General Information.';
+        if(!preg_match('/^\d{16,20}$/D',$new['channel'])) $errors[]='ID kanału musi zawierać 16–20 cyfr. Użyj Copy Channel ID.';
+        if(!$errors){
             update_option('slpl_config',$new,false);
-            $cfg=$new;
+            $cfg=get_option('slpl_config',[]);
+            if($cfg!==$new)$errors[]='WordPress nie potwierdził zapisu w bazie. Sprawdź uprawnienia bazy i pamięć podręczną.';
+        }
+        if($errors){
+            echo '<div class="notice notice-error"><p><b>Nie zapisano ustawień.</b> '.esc_html(implode(' ',$errors)).' Token trzeba wpisać ponownie, jeśli był nowy.</p></div>';
+        }else{
+            echo '<div class="notice notice-success"><p>Ustawienia zapisane. Odczyt konfiguracji potwierdzony.</p></div>';
             if(isset($_POST['isa_register']))echo isa_register($cfg)?'<p>Zarejestrowano /refresh events.</p>':'<p>Rejestracja polecenia nie powiodła się. Sprawdź kanał i token.</p>';
-            echo '<p>Ustawienia zapisane. Dodaj adres interakcji w Discordzie i wyślij próbne zgłoszenie.</p>';
-        }else echo '<p>Nie zapisano. Sprawdź token, klucz publiczny i numery ID.</p>';
+        }
     }
-    echo '<div class="wrap"><h1>Slackline Polska</h1><p>Shortcode <code>[slackline_calendar]</code></p><p>Interactions Endpoint URL <code>'.esc_html(rest_url('slpl/v1/discord')).'</code></p>';
-    if(!function_exists('sodium_crypto_sign_verify_detached')) echo '<p>Brak obsługi Sodium. Moderacja Discord wymaga tej funkcji PHP.</p>';
+    $shown=$cfg;
+    if(!empty($errors)){
+        foreach(['key','channel'] as $k)if($new[$k]!=='')$shown[$k]=$new[$k];
+    }
+    echo '<div class="wrap"><h1>Slackline Polska · 1.4.2</h1>';
+    echo '<p>Shortcode <code>[slackline_calendar]</code></p><p>Interactions Endpoint URL <code>'.esc_html(rest_url('slpl/v1/discord')).'</code></p>';
+    $next=wp_next_scheduled('slpl_monthly_isa');
+    echo '<h2>Diagnostyka Discorda</h2>';
+    echo '<p>Weryfikacja podpisów — '.(function_exists('sodium_crypto_sign_verify_detached')?'dostępna':'niedostępna').'.</p>';
+    $pk=$cfg['key']??'';
+    $pk_status=preg_match('/^[a-f0-9]{64}$/iD',$pk)?'zapisany ('.substr($pk,0,6).'…'.substr($pk,-6).')':'brak prawidłowego klucza';
+    echo '<p>Public Key w WordPressie — '.esc_html($pk_status).'</p>';
+    echo '<p>Token bota — '.(empty($cfg['token'])?'brak':'zapisany').'. ID kanału — '.(empty($cfg['channel'])?'brak':'zapisane').'.</p>';
+    foreach(['ping'=>'Ostatni poprawny PING','failure'=>'Ostatnia odmowa weryfikacji'] as $name=>$label){
+        $result=get_transient('slpl_diag_'.$name);
+        echo '<p>'.esc_html($label.' — '.($result?:'brak w ostatniej godzinie')).'</p>';
+    }
+    echo '<p>Po zapisaniu adresu w Discordzie odśwież tę stronę. Porównaj godziny prób. Discord może też testować błędne podpisy.</p>';
+    echo '<h2>Automatyczna synchronizacja ISA</h2><p>Pierwszego dnia miesiąca o 03:00 czasu polskiego. Zakres obejmuje bieżący i następny rok.</p>';
+    echo '<p>Następny termin — '.esc_html($next?wp_date('Y-m-d H:i',$next,new \DateTimeZone('Europe/Warsaw')):'Brak zaplanowanego zadania').'</p>';
+    echo '<p>Ostatni automatyczny import — '.esc_html(get_option('slpl_monthly_result','Oczekuje na pierwsze uruchomienie')).'</p>';
     echo '<form method="post">';
     wp_nonce_field('slpl');
     foreach($fields as $k=>$label){
         $secret=$k==='token';
-        echo '<p><label>'.esc_html($label).'<br><input class="regular-text" autocomplete="off" type="'.($secret?'password':'text').'" name="slpl['.$k.']" value="'.esc_attr($secret?'':($cfg[$k]??'')).'"></label></p>';
+        echo '<p><label>'.esc_html($label).'<br><input class="regular-text" autocomplete="off" type="'.($secret?'password':'text').'" name="slpl['.$k.']" value="'.esc_attr($secret?'':($shown[$k]??'')).'"></label></p>';
         if($secret && !empty($cfg[$k])) echo 'Token zapisany. Pozostaw puste, aby go zachować.';
     }
+    echo '<p><strong>Każdy z dostępem do tego kanału może zatwierdzać i odrzucać wydarzenia oraz serie.</strong> Użyj prywatnego kanału. Każda osoba na kanale z uprawnieniem do komend aplikacji może też wykonać /refresh events.</p>';
     submit_button();
     submit_button('Zapisz i zarejestruj /refresh events','secondary','isa_register');
     echo '</form></div>';
 }
 add_shortcode('slackline_calendar',function(){
     $base=plugin_dir_url(__FILE__);
-    wp_enqueue_style('slpl',$base.'style.css',[],'1.3.1');
+    wp_enqueue_style('slpl',$base.'style.css',[],'1.4.2');
     wp_enqueue_script('slpl-fc',$base.'calendar.js',[],'6.1.19',true);
     wp_enqueue_script('slpl-pl',$base.'pl.js',['slpl-fc'],'6.1.19',true);
-    wp_enqueue_script('slpl',$base.'app.js',['slpl-pl'],'1.3.1',true);
+    wp_enqueue_script('slpl',$base.'app.js',['slpl-pl'],'1.4.2',true);
     return '<div class="slpl" data-url="'.esc_url(rest_url('slpl/v1/events')).'" data-today="'.wp_date('Y-m-d',null,new \DateTimeZone('Europe/Warsaw')).'"></div>';
 });
 add_action('rest_api_init',function(){
@@ -145,20 +178,36 @@ function card($e){
     $txt=implode("\n",[$e['title'],$info,$e['city'].' · '.$e['start'].' – '.$e['finish'],$e['description'],$e['link']]);
     return "```\n".str_replace('`','ʼ',$txt)."\n```";
 }
+function discord_diag($name,$reason){
+    $key='slpl_diag_'.$name;
+    $now=wp_date('Y-m-d H:i:s',null,new \DateTimeZone('Europe/Warsaw'));
+    $line=$now.' (Polska) — '.$reason;
+    if(get_transient($key)!==$line)set_transient($key,$line,3600);
+}
 function discord($r){
     $cfg=get_option('slpl_config');
     $sig=$r->get_header('x-signature-ed25519');
     $ts=$r->get_header('x-signature-timestamp');
-    if(empty($cfg['key']) || !function_exists('sodium_crypto_sign_verify_detached') ||
-       !preg_match('/^[0-9a-f]{128}$/iD',(string)$sig) || abs(time()-(int)$ts)>300 ||
-       !sodium_crypto_sign_verify_detached(hex2bin($sig),$ts.$r->get_body(),hex2bin($cfg['key'])))
+    $reason='';
+    if(!preg_match('/^[a-f0-9]{64}$/iD',$cfg['key']??''))$reason='Brak prawidłowego Public Key w ustawieniach.';
+    elseif(!function_exists('sodium_crypto_sign_verify_detached'))$reason='Funkcja Sodium niedostępna.';
+    elseif(!$sig || !$ts)$reason='Brakuje nagłówków podpisu lub czasu.';
+    elseif(!preg_match('/^[0-9a-f]{128}$/iD',$sig) || !preg_match('/^[0-9]{1,12}$/D',$ts))$reason='Nieprawidłowy format nagłówków podpisu lub czasu.';
+    elseif(abs(time()-(int)$ts)>300)$reason='Czas żądania różni się od czasu serwera o ponad 5 minut.';
+    elseif(!sodium_crypto_sign_verify_detached(hex2bin($sig),$ts.$r->get_body(),hex2bin($cfg['key'])))$reason='Podpis nie pasuje. Sprawdź Public Key aplikacji i zachowanie treści żądania przez serwer.';
+    if($reason){
+        discord_diag('failure',$reason);
         return error('Invalid signature',401);
+    }
     $d=$r->get_json_params();
-    if(($d['type']??0)===1) return ['type'=>1];
+    if(($d['type']??0)===1){
+        discord_diag('ping','Podpis poprawny. Wtyczka przygotowała PONG.');
+        return new \WP_REST_Response(['type'=>1],200,['Cache-Control'=>'no-store']);
+    }
     $deny=['type'=>4,'data'=>['flags'=>64,'content'=>'Brak uprawnień lub zgłoszenie już rozpatrzone.']];
     if(($d['type']??0)===2)return isa_command($d,$cfg,$deny);
     if(($d['type']??0)!==3 || ($d['channel_id']??'')!==$cfg['channel'] ||
-       !in_array($d['member']['user']['id']??'',explode(',',$cfg['mods']),true) ||
+       empty($d['guild_id']) || empty($d['member']['user']['id']) || !empty($d['member']['user']['bot']) ||
        !preg_match('/^slpl_(yes|no)_(\d+)$/D',$d['data']['custom_id']??'',$m)) return $deny;
     $id=(int)$m[2];
     $lock='slpl_lock_'.$id;

@@ -1,4 +1,4 @@
-# Slackline Events 1.3.1 — dokumentacja
+# Slackline Events 1.4.2 — dokumentacja
 
 Wersja schematu danych 1 · wydanie z 16 grudnia 2026 r. · interfejs polski
 
@@ -32,7 +32,7 @@ Wtyczka dodaje kalendarz na wybranej podstronie WordPressa. Organizatorzy zgłas
 2. W **General Information** skopiuj **Public Key**. W **Bot** wygeneruj token nowego bota i przechowuj go w menedżerze haseł. Reset tokena unieważnia poprzedni. Klucz publiczny, Application ID, Client Secret i token to różne wartości.
 3. W **Installation** ustaw **Guild Install** z zakresami `bot` i `applications.commands`. Za pomocą linku instalacyjnego dodaj aplikację na serwer Slackline Polska.
 4. Utwórz prywatny kanał tekstowy, np. `#moderacja-wydarzen`. Udostępnij go moderatorom i botowi. Bot potrzebuje **View Channel** i **Send Messages**. Moderatorzy potrzebują dostępu do kanału i **Use Application Commands**. Uprawnienie Administrator i uprzywilejowane intencje Gateway są zbędne.
-5. W ustawieniach użytkownika Discorda włącz **Zaawansowane → Tryb deweloperski**. Skopiuj ID kanału z jego menu oraz ID każdego moderatora z profilu. Wtyczka sprawdza konkretne konta, a nie role.
+5. W ustawieniach użytkownika Discorda włącz **Zaawansowane → Tryb deweloperski**. Skopiuj ID kanału z jego menu. Każda osoba z dostępem do tego kanału może zatwierdzać i odrzucać zgłoszenia, także całe serie. Kontroluj członkostwo na Discordzie.
 
 ### Połączenie z WordPressem
 
@@ -43,7 +43,6 @@ W **Ustawienia → Slackline** wprowadź następujące dane. Dostęp wymaga upra
 | Token bota | Sam token bez słowa Bot. Puste pole przy kolejnym zapisie zachowuje dotychczasowy token |
 | Public Key aplikacji | 64 znaki szesnastkowe z General Information |
 | ID prywatnego kanału | Numer kanału tekstowego, 16–20 cyfr |
-| ID moderatorów | Numery użytkowników oddzielone przecinkami |
 
 Najpierw zapisz ustawienia. Skopiuj **Interactions Endpoint URL** wyświetlony w panelu. Wklej go w **General Information → Interactions Endpoint URL** w portalu Discorda i zapisz. Dla tej witryny typowy adres to `https://slackline.org.pl/wp-json/slpl/v1/discord`. Discord wysyła podpisany PING, a wtyczka odpowiada komunikatem typu 1.
 
@@ -59,7 +58,7 @@ Wróć do WordPressa i kliknij **Zapisz i zarejestruj /refresh events**. Wtyczka
 | `/refresh events rok:2027` | Zastępuje import ISA dla całego 2027 roku |
 | `/refresh events rok:2027 miesiac:8` | Zastępuje import ISA dla sierpnia 2027 |
 
-Rok jest obowiązkowy (2000–2099), miesiąc opcjonalny (1–12). Parametr Discorda ma nazwę `miesiac` bez polskich znaków. Polecenia działają na skonfigurowanym kanale dla wskazanych moderatorów. Brak komend edycji, indywidualnych wyjątków serii i automatycznych przypomnień.
+Rok jest obowiązkowy (2000–2099), miesiąc opcjonalny (1–12). Parametr Discorda ma nazwę `miesiac` bez polskich znaków. Polecenia działają na skonfigurowanym kanale dla każdego użytkownika z dostępem do kanału i uprawnieniem Use Application Commands. Brak komend edycji, indywidualnych wyjątków serii i automatycznych przypomnień.
 
 ```mermaid
 sequenceDiagram
@@ -101,13 +100,13 @@ Dokumentacja Discorda obejmuje [tworzenie aplikacji](https://docs.discord.com/de
 
 Źródłem jest [publiczne API kalendarza ISA za 2027 rok](https://data.slacklineinternational.org/plugins/calendar/api/?action=events&pageid=3856&gsid=1&refresh=&nc=&start=2027-01-01&end=2028-01-01). Paczka zawiera 12 rekordów pobranych 16 grudnia 2026 r. Zawartość źródła może się zmienić. Nie są potrzebne ciasteczka z przeglądarki.
 
-Przy pierwszej migracji WordPress zapisuje dane początkowe z `isa-2027.json` tylko wtedy, gdy opcja nie istnieje. Aktualizacja wtyczki nie zastępuje importu. Kolejne pobrania uruchamia moderator na Discordzie. Sam checkbox zmienia wyłącznie widoczność.
+Przy pierwszej migracji WordPress zapisuje dane początkowe z `isa-2027.json` tylko wtedy, gdy opcja nie istnieje. Aktualizacja wtyczki nie zastępuje importu. Import działa automatycznie i na żądanie z Discorda. Sam checkbox zmienia wyłącznie widoczność.
 
 1. Wtyczka wyznacza początek miesiąca lub roku i wyłączną granicę końcową. Przykładowo sierpień to 1 sierpnia do 1 września. Pobiera JSON jednym żądaniem GET z limitem 45 sekund.
 2. Parser wymaga identyfikatora, nazwy i dat. Usuwa HTML z opisów, zachowuje język źródła i lokalizację oraz link z pola htmllink. Dla dat z godzinami dopisuje czas i przesunięcie UTC. Wyłączny koniec przelicza na ostatni dzień wydarzenia.
 3. Słowa kluczowe najpierw w tytule, potem w opisie wyznaczają kategorię. Domyślna kategoria to Meeting. Klasyfikacja jest przybliżona. Różne identyfikatory źródłowe pozostają oddzielne, nawet przy podobnych tytułach.
 4. Po udanym pobraniu i walidacji następuje jeden zapis nowego zestawu. Wpisy ISA przecinające zakres są zastępowane. Te same ID są scalane. Zdarzenie przekraczające granicę miesiąca jest jednym rekordem. Poprawna pusta tablica usuwa import w danym zakresie. Błąd HTTP lub parsowania zachowuje poprzednie dane. Lokalne wpisy pozostają oddzielne.
-5. Wynik zawiera liczbę zaimportowanych wpisów lub informację o błędzie. Nie ma cyklicznej synchronizacji w tle.
+5. Wynik zawiera liczbę zaimportowanych wpisów lub informację o błędzie. Wynik ręcznego odświeżenia jest prywatny.
 
 ## Technologie
 
@@ -164,7 +163,7 @@ Jeden wpis przechowuje całą serię. Funkcja expand w app.js wylicza terminy na
 |---|---|
 | slpl_schema_version | Wersja struktury danych, obecnie 1 |
 | slpl_isa_rows | Tablica importów indeksowana kluczem isa:ID. Każdy element ma isa=true, id, title, kind, city, start, finish, description i link |
-| slpl_config | Tablica token, key, channel, mods. Token jest przechowywany w bazie bez dodatkowego szyfrowania aplikacyjnego |
+| slpl_config | Tablica token, key, channel. Token jest przechowywany w bazie bez dodatkowego szyfrowania aplikacyjnego |
 | slpl_lock_ID, slpl_isa_write | Krótkotrwałe blokady decyzji i zapisu ISA, zwalniane w finally |
 | slpl_job_ID | Transient z zakresem, ID aplikacji i tokenem interakcji. Czas życia 840 sekund |
 | slpl_ + skrót adresu IP | Transient limitu zgłoszeń. Czas życia 600 sekund od ostatniego przyjęcia |
@@ -214,7 +213,7 @@ Publiczny odczyt można sprawdzić w przeglądarce pod adresem witryny z końcó
 5. Wyczyść cache, powtórz testy, porównaj dane oraz sprawdź konfigurację. Przy zmianie definicji komendy zarejestruj ją ponownie.
 6. Przy awarii wróć do poprzedniego ZIP-a, o ile obsługuje bieżący schemat. Jeśli migracja jest niezgodna wstecz, przed odtworzeniem kopii zabezpiecz nowe zgłoszenia i uzgodnij ich przeniesienie.
 
-Kod 1.3.1 nie kasuje danych ani konfiguracji przy dezaktywacji i usunięciu plików. Po wyłączeniu znika obsługa shortcode, API, bota i menu. Inna wtyczka może korzystać z tych danych, jeżeli obsłuży opisane klucze i typ wpisu. Przy trwałym wycofaniu integracji unieważnij token w Discordzie, usuń konfigurację slpl_config i wyrejestruj komendę. Kosz podlega ustawieniom usuwania WordPressa.
+Kod 1.4.2 nie kasuje danych ani konfiguracji przy dezaktywacji i usunięciu plików. Po wyłączeniu znika obsługa shortcode, API, bota i menu. Inna wtyczka może korzystać z tych danych, jeżeli obsłuży opisane klucze i typ wpisu. Przy trwałym wycofaniu integracji unieważnij token w Discordzie, usuń konfigurację slpl_config i wyrejestruj komendę. Kosz podlega ustawieniom usuwania WordPressa.
 
 ### Bezpieczeństwo i prywatność
 
@@ -231,7 +230,7 @@ Treść zgłoszenia przed publikacją trafia na prywatny kanał Discorda. Po akc
 | Błąd pobierania | Czy REST zwraca JSON, a nie stronę logowania, przekierowanie lub błąd zapory |
 | Discord odrzuca adres | HTTPS, Public Key tej aplikacji, Sodium, zegar serwera, zachowanie surowego ciała POST i nagłówków podpisu. Zwykłe wejście GET nie testuje interakcji |
 | Wiadomość nie przychodzi | Kolejka WordPressa, token, ID kanału, uprawnienia bota i wychodzący HTTPS |
-| Przycisk odmawia decyzji | ID konta moderatora, właściwy kanał i aktualny status wpisu |
+| Przycisk odmawia decyzji | Dostęp do kanału, właściwy kanał i aktualny status wpisu |
 | Brak komendy | Instalacja na właściwym serwerze, zakres applications.commands, rejestracja w ustawieniach i uprawnienia kanału |
 | Aktualizacja ISA czeka | WP-Cron, połączenia zwrotne i dostęp do źródła. Sprawdź dane przed powtórzeniem komendy |
 | Powtarzająca się blokada | Po awarii sprawdź, czy proces zakończył się i czy pozostał klucz blokady. Przed ręczną korektą wykonaj kopię |
@@ -254,7 +253,7 @@ Otwórz http://127.0.0.1:9485/kalendarz/ lub wybierz stronę Kalendarz w menu. P
 - [ ] Przejdź między polami myszą. Sprawdź pustą nazwę, datę końcową przed startem i skrócony adres strony.
 - [ ] Wyślij poprawny wpis. Potwierdź komunikat, status oczekujący i brak wpisu w publicznym API.
 - [ ] Na prywatnym kanale zaakceptuj wpis. Po odświeżeniu powinien pojawić się w obu widokach. Odrzuć drugi wpis i sprawdź kosz.
-- [ ] Sprawdź odmowę dla osoby spoza listy moderatorów i powtórnego kliknięcia.
+- [ ] Sprawdź decyzję i komendę ISA użytkownika kanału oraz odmowę komendy z innego kanału.
 - [ ] Zatwierdź serię i sprawdź liczbę terminów. Sprawdź powtarzanie od 31. dnia oraz wybór kilku miast.
 - [ ] Włącz ISA i sprawdź sierpień 2027. W początkowej kopii są cztery wpisy. Miasta ISA nie powinny trafić do filtra.
 - [ ] Na kopii testowej wywołaj obie komendy. Sprawdź wynik, brak duplikatów i zachowanie danych lokalnych. Odświeżenie zastępuje import.
@@ -273,7 +272,7 @@ python3 tools/package.py
 python3 tools/preview.py
 ```
 
-Pierwszy skrypt zapisuje dist/slackline-events-1.3.1.zip według wersji w nagłówku PHP. Po dodaniu nowego pliku produkcyjnego dopisz go do listy files. Drugi zapisuje preview/index.html. Po zmianie danych ISA odśwież preview/isa.json z publicznego GET events, zachowując tylko rekordy z isa=true. Generator podglądu podmienia deklaracje demo i today w app.js, więc po ich zmianie sprawdź podgląd.
+Pierwszy skrypt zapisuje dist/slackline-events-1.4.2.zip według wersji w nagłówku PHP. Po dodaniu nowego pliku produkcyjnego dopisz go do listy files. Drugi zapisuje preview/index.html. Po zmianie danych ISA odśwież preview/isa.json z publicznego GET events, zachowując tylko rekordy z isa=true. Generator podglądu podmienia deklaracje demo i today w app.js, więc po ich zmianie sprawdź podgląd.
 
 Repozytorium zawiera .gitignore. Wygenerowane pliki wynikowe są pomijane. Do wydania GitHub Release dołącz ZIP z dist. Poniższy przykład zakłada puste repozytorium zdalne i brak skonfigurowanego origin. Zastąp TWOJ_LOGIN nazwą użytkownika lub organizacji. Jeśli pracujesz z kopią bez katalogu .git, najpierw wykonaj git init -b main.
 
@@ -281,7 +280,7 @@ Repozytorium zawiera .gitignore. Wygenerowane pliki wynikowe są pomijane. Do wy
 git status --short
 git add README.md documentation.md LICENSE .gitignore slackline-events tools preview/isa.json
 git diff --cached --stat
-git commit -m "Slackline Events 1.3.1"
+git commit -m "Slackline Events 1.4.2"
 git remote add origin https://github.com/TWOJ_LOGIN/slackline-calendar.git
 git push -u origin main
 ```
@@ -291,3 +290,18 @@ Przed opublikowaniem sprawdź widoczność repozytorium i zakres udostępnianych
 ### Licencje i pochodzenie
 
 Kod wtyczki deklaruje GPL-2.0-or-later. [LICENSE](LICENSE) zawiera tekst GPL v2. [FullCalendar 6.1.19](https://www.npmjs.com/package/fullcalendar/v/6.1.19) i polska lokalizacja z @fullcalendar/core 6.1.19 są dołączone w postaci dystrybucyjnej na [licencji MIT](slackline-events/FullCalendar-LICENSE.md). Font [Sora](https://github.com/sora-xor/sora-font) ma [licencję SIL OFL 1.1](slackline-events/Sora-LICENSE.txt). Treści wydarzeń ISA pochodzą od organizatorów. Licencja kodu nie określa praw do tych materiałów. Przed publiczną redystrybucją sprawdź warunki źródła, w tym dla opisów i danych kontaktowych.
+
+## Automatyczna synchronizacja od wersji 1.4.2
+
+Pierwszego dnia miesiąca o 03:00 w strefie Europe/Warsaw WP-Cron odświeża
+bieżący i kolejny rok jednym zapytaniem do ISA, niezależnie od Discorda.
+Na stronie bez ruchu wykonanie może nastąpić później, przy pierwszym uruchomieniu
+WP-Cron. Przy wymaganej punktualności ustaw cykliczne wywołanie WP-Cron na hostingu.
+Hook slpl_monthly_isa wyznacza kolejny termin według kalendarza. Wyłączenie wtyczki
+usuwa zadanie. Ustawienia → Slackline pokazują termin i ostatni automatyczny wynik
+(opcja slpl_monthly_result). Po błędzie można ręcznie odświeżyć każdy rok osobno.
+Wcześniejsza lista mods jest ignorowana i znika przy zapisie ustawień.
+
+### Diagnostyka Discorda
+
+W Ustawienia → Slackline sprawdź czas poprawnego PING i ostatniej odmowy. Oba komunikaty wygasają po godzinie. Podpisy i treść żądań nie są przechowywane w diagnostyce.
