@@ -1,4 +1,4 @@
-# Slackline Events 1.5.6 — dokumentacja
+# Slackline Events 1.5.7 — dokumentacja
 
 Wersja schematu danych 1 · wydanie z 16 grudnia 2026 r. · interfejs polski
 
@@ -215,7 +215,7 @@ Publiczny odczyt można sprawdzić w przeglądarce pod adresem witryny z końcó
 5. Wyczyść cache, powtórz testy, porównaj dane oraz sprawdź konfigurację. Przy zmianie definicji komendy zarejestruj ją ponownie.
 6. Przy awarii wróć do poprzedniego ZIP-a, o ile obsługuje bieżący schemat. Jeśli migracja jest niezgodna wstecz, przed odtworzeniem kopii zabezpiecz nowe zgłoszenia i uzgodnij ich przeniesienie.
 
-Kod 1.5.6 nie kasuje danych ani konfiguracji przy dezaktywacji i usunięciu plików. Po wyłączeniu znika obsługa shortcode, API, bota i menu. Inna wtyczka może korzystać z tych danych, jeżeli obsłuży opisane klucze i typ wpisu. Przy trwałym wycofaniu integracji unieważnij token w Discordzie, usuń konfigurację slpl_config i wyrejestruj komendę. Kosz podlega ustawieniom usuwania WordPressa.
+Kod 1.5.7 nie kasuje danych ani konfiguracji przy dezaktywacji i usunięciu plików. Po wyłączeniu znika obsługa shortcode, API, bota i menu. Inna wtyczka może korzystać z tych danych, jeżeli obsłuży opisane klucze i typ wpisu. Przy trwałym wycofaniu integracji unieważnij token w Discordzie, usuń konfigurację slpl_config i wyrejestruj komendę. Kosz podlega ustawieniom usuwania WordPressa.
 
 ### Bezpieczeństwo i prywatność
 
@@ -274,7 +274,7 @@ python3 tools/package.py
 python3 tools/preview.py
 ```
 
-Pierwszy skrypt zapisuje dist/slackline-events-1.5.6.zip według wersji w nagłówku PHP. Po dodaniu nowego pliku produkcyjnego dopisz go do listy files. Drugi zapisuje preview/index.html. Po zmianie danych ISA odśwież preview/isa.json z publicznego GET events, zachowując tylko rekordy z isa=true. Generator podglądu podmienia deklaracje demo i today w app.js, więc po ich zmianie sprawdź podgląd.
+Pierwszy skrypt zapisuje dist/slackline-events-1.5.7.zip według wersji w nagłówku PHP. Po dodaniu nowego pliku produkcyjnego dopisz go do listy files. Drugi zapisuje preview/index.html. Po zmianie danych ISA odśwież preview/isa.json z publicznego GET events, zachowując tylko rekordy z isa=true. Generator podglądu podmienia deklaracje demo i today w app.js, więc po ich zmianie sprawdź podgląd.
 
 Repozytorium zawiera .gitignore. Wygenerowane pliki wynikowe są pomijane. Do wydania GitHub Release dołącz ZIP z dist. Poniższy przykład zakłada puste repozytorium zdalne i brak skonfigurowanego origin. Zastąp TWOJ_LOGIN nazwą użytkownika lub organizacji. Jeśli pracujesz z kopią bez katalogu .git, najpierw wykonaj git init -b main.
 
@@ -282,7 +282,7 @@ Repozytorium zawiera .gitignore. Wygenerowane pliki wynikowe są pomijane. Do wy
 git status --short
 git add README.md documentation.md LICENSE .gitignore slackline-events tools preview/isa.json
 git diff --cached --stat
-git commit -m "Slackline Events 1.5.6"
+git commit -m "Slackline Events 1.5.7"
 git remote add origin https://github.com/TWOJ_LOGIN/slackline-calendar.git
 git push -u origin main
 ```
@@ -325,3 +325,5 @@ Od wersji 1.5.5 panel diagnostyczny pokazuje po cztery ostatnie próby w trzech 
 ## WordPress → Discord
 
 Administrator może sprawdzić zapisany token i dostęp do kanału przez GET users/@me oraz GET channels/{id}. Test nie wysyła wiadomości. Wynik ostatniej rzeczywistej próby publikacji jest widoczny przez godzinę. Panel nie pokazuje treści odpowiedzi ani tokena.
+
+Test odczytuje także GET /applications/@me i porównuje verify_key i interactions_endpoint_url z ustawieniami WordPressa. Brak pola w odpowiedzi nie rozstrzyga, czy adres zapisano. Test nie zmienia konfiguracji Discorda ani nie potwierdza dostarczenia interakcji.

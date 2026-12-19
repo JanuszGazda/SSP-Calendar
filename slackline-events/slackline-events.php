@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Slackline Polska – kalendarz
- * Version: 1.5.6
+ * Version: 1.5.7
  * Requires PHP: 7.4
  * Requires at least: 6.2
  * License: GPL-2.0-or-later
@@ -109,7 +109,7 @@ function settings(){
     if(!empty($errors)){
         foreach(['key','channel'] as $k)if($new[$k]!=='')$shown[$k]=$new[$k];
     }
-    echo '<div class="wrap"><h1>Slackline Polska · 1.5.6</h1>';
+    echo '<div class="wrap"><h1>Slackline Polska · 1.5.7</h1>';
     echo '<p>Shortcode <code>[slackline_calendar]</code></p><p>Interactions Endpoint URL <code>'.esc_html(rest_url('slpl/v1/discord')).'</code></p>';
     $next=wp_next_scheduled('slpl_monthly_isa');
     echo '<h2>Diagnostyka Discorda</h2>';
@@ -142,10 +142,10 @@ function settings(){
 }
 add_shortcode('slackline_calendar',function(){
     $base=plugin_dir_url(__FILE__);
-    wp_enqueue_style('slpl',$base.'style.css',[],'1.5.6');
+    wp_enqueue_style('slpl',$base.'style.css',[],'1.5.7');
     wp_enqueue_script('slpl-fc',$base.'calendar.js',[],'6.1.19',true);
     wp_enqueue_script('slpl-pl',$base.'pl.js',['slpl-fc'],'6.1.19',true);
-    wp_enqueue_script('slpl',$base.'app.js',['slpl-pl'],'1.5.6',true);
+    wp_enqueue_script('slpl',$base.'app.js',['slpl-pl'],'1.5.7',true);
     return '<div class="slpl" data-ics="'.esc_url(home_url('/')).'" data-url="'.esc_url(rest_url('slpl/v1/events')).'" data-today="'.wp_date('Y-m-d',null,new \DateTimeZone('Europe/Warsaw')).'"></div>';
 });
 add_action('rest_api_init',function(){
@@ -226,6 +226,18 @@ function outbound_result($res,$expected=''){
     $status=[401=>'Sprawdź token bota.',403=>'Odmowa dostępu.',404=>'Nie znaleziono zasobu.',429=>'Limit zapytań. Spróbuj później.'];
     return 'HTTP '.$http.($code?' · Discord '.$code:'').' · '.($reason[$code]??$status[$http]??'Brak potwierdzenia.');
 }
+function interaction_report($app,$cfg){
+    $remote=$app['verify_key']??'';
+    $key=!is_string($remote)||!preg_match('/^[a-f0-9]{64}$/iD',$remote)?'brak danych':
+        (strtolower($remote)===strtolower($cfg['key']??'')?'zgodny':'niezgodny');
+    $url=$app['interactions_endpoint_url']??null;
+    if(!array_key_exists('interactions_endpoint_url',$app))$status='API nie zwróciło pola. Sprawdź w Developer Portal.';
+    elseif($url===null||$url==='')$status='brak zapisanego adresu';
+    elseif($url===rest_url('slpl/v1/discord'))$status='zgodny z adresem WordPressa';
+    else $status='zapisany adres różni się od zalecanego. Porównaj w Developer Portal.';
+    return ['Aplikacja — '.($app['name']??'').' (ID '.($app['id']??'').')',
+        'Public Key — '.$key,'Interactions Endpoint URL — '.$status];
+}
 function outbound_panel($cfg){
     echo '<h3>WordPress → Discord</h3><form method="post">';
     wp_nonce_field('slpl_probe');
@@ -236,13 +248,17 @@ function outbound_panel($cfg){
         if(empty($cfg['token']) || !preg_match('/^\d{16,20}$/D',$cfg['channel']??'')){
             echo '<p>Brak tokena lub nieprawidłowe ID kanału.</p>';
         }else{
-            foreach(['Token bota'=>'users/@me','Dostęp do kanału'=>'channels/'.$cfg['channel']] as $label=>$path){
+            foreach(['Token bota'=>'users/@me','Konfiguracja aplikacji'=>'applications/@me','Dostęp do kanału'=>'channels/'.$cfg['channel']] as $label=>$path){
                 $res=wp_remote_get('https://discord.com/api/v10/'.$path,[
                     'timeout'=>6,'redirection'=>0,'headers'=>['Authorization'=>'Bot '.$cfg['token']]
                 ]);
-                $result=outbound_result($res,$path==='users/@me'?'':$cfg['channel']);
+                $result=outbound_result($res,strpos($path,'channels/')===0?$cfg['channel']:'');
                 echo '<p>'.esc_html($label.' — '.$result).'</p>';
-                if($result!=='OK · HTTP 200')break;
+                if($path==='applications/@me' && $result==='OK · HTTP 200'){
+                    foreach(interaction_report(json_decode(wp_remote_retrieve_body($res),true),$cfg) as $line)
+                        echo '<p>'.esc_html($line).'</p>';
+                }
+                if($result!=='OK · HTTP 200' && $path==='users/@me')break;
             }
         }
     }
